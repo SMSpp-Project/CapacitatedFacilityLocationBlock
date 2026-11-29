@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- with no Configuration, `CapacitatedFacilityLocationBlock::is_feasible()`
+  checks the Constraint up to the relative violation `Block::DefaultFeasTol`,
+  as the core asks, instead of 1e-10
+
 - the makefiles give the shared library of the module by default, a DLL on
   Windows, as CMake does, and its objects with `SMSppSTATIC` [see
   `lib/makefile-shared` of SMS++]
