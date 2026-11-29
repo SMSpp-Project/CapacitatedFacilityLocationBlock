@@ -2290,8 +2290,11 @@ public:
   *
   * - \p slackBigMScale: multiplicative factor for the "big-M" cost on the
   *   artificial slack arcs (the ones from the super-source directly to each
-  *   customer when wR3B > 1 or forceWR3B2). The baseline big-M is
-  *   "max over j of (worst transportation unit cost to j) + 1" (which is
+  *   customer when wR3B > 1 or forceWR3B2). The baseline big-M of the arc
+  *   to customer j is
+  *   \f$ 1 + \max_{ i \in I } ( c_i + C[ i , j ] / D[ j ] ) \f$, with
+  *   \f$ c_i \f$ the cost of the source -> facility arc of i, i.e., one
+  *   more than the unit cost of the most expensive path to j (which is
   *   tight enough to never be picked at optimality if the problem is
   *   feasible without slack); the actual slack cost is that baseline times
   *   \p slackBigMScale. The default 100 is the historical value and is
