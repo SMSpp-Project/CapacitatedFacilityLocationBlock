@@ -276,7 +276,7 @@ code of conduct, and the process for submitting merge requests to us.
 
 ### Contributors
 
-- **Benoit Tran**  
+- **Benoît Tran**  
   Dipartimento di Informatica  
   Università di Pisa
 
