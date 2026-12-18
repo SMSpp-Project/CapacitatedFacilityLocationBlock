@@ -21,7 +21,11 @@
  * maximum facilities row are asked for separately, the knapsack sub-Block
  * know that a Solver listens to the Block whether they are constructed
  * after it is registered or while it is, and a solution mapped forward to
- * the "flow relaxation" lands on the arcs it belongs to.
+ * the "flow relaxation" lands on the arcs it belongs to. The "copy" R3
+ * Block keeps the maximum number of open facilities, also when it is
+ * changed or the Block is re-loaded, and the knapsack formulation has the
+ * row of it; a change made on a knapsack sub-Block with the default
+ * parameters reaches the data of the Block also when no Solver listens.
  *
  * The checks hold under NDEBUG as well, not being assert(). The exit code
  * is the number of failed checks.
@@ -37,6 +41,8 @@
 /*--------------------------------------------------------------------------*/
 
 #include "CapacitatedFacilityLocationBlock.h"
+
+#include "BinaryKnapsackBlock.h"
 
 #include "FakeSolver.h"
 
@@ -531,6 +537,140 @@ static void test_map_forward_solution( void )
  }
 
 /*--------------------------------------------------------------------------*/
+/// the last Modification of the Block that the call issues to a Solver
+
+static std::shared_ptr< Modification > last_mod( CFLB * b ,
+			    const std::function< void( void ) > & call )
+{
+ auto fs = new FakeSolver();
+ b->register_Solver( fs );
+ call();
+ std::shared_ptr< Modification > got;
+ fs->lock_Modification_list();
+ for( auto & mod : fs->get_Modification_list() )
+  if( ( mod->get_Block() == b ) &&
+      ( std::dynamic_pointer_cast< CapacitatedFacilityLocationBlockMod >(
+							       mod ) ||
+	std::dynamic_pointer_cast< NBModification >( mod ) ) )
+   got = mod;
+ fs->get_Modification_list().clear();
+ fs->unlock_Modification_list();
+ b->unregister_Solver( fs , true );
+ return( got );
+ }
+
+/*--------------------------------------------------------------------------*/
+/// the "copy" R3 Block has the maximum number of open facilities of the
+/// Block, also after it is changed and after the Block is re-loaded
+
+static void test_r3_copy( void )
+{
+ auto b = make_instance( 1 );
+ auto r3b = dynamic_cast< CFLB * >( b->get_R3_Block( nullptr ) );
+ check( r3b , "R3 copy: the R3 Block is not a "
+	"CapacitatedFacilityLocationBlock" );
+ if( ! r3b ) {
+  delete b;
+  return;
+  }
+ check( r3b->get_NMaxFacilities() == 1 , "R3 copy: the maximum number of "
+	"open facilities is lost" );
+
+ auto mod = last_mod( b , [ & ]() { b->chg_max_facilities( 2 ); } );
+ check( mod != nullptr , "R3 copy: no Modification of the maximum number "
+	"of open facilities" );
+ if( mod ) {
+  b->map_forward_Modification( r3b , mod.get() );
+  check( r3b->get_NMaxFacilities() == 2 , "R3 copy: the change of the "
+	 "maximum number of open facilities is not mapped" );
+  }
+
+ mod = last_mod( b , [ & ]() {
+		  CFLB::CMatrix C( boost::extents[ 2 ][ 2 ] );
+		  C[ 0 ][ 0 ] = 1; C[ 0 ][ 1 ] = 2;
+		  C[ 1 ][ 0 ] = 2; C[ 1 ][ 1 ] = 1;
+		  b->load( 2 , 2 , CFLB::DVector{ 6 , 10 } ,
+			   CFLB::CVector{ 3 , 3 } , CFLB::DVector{ 4 , 4 } ,
+			   std::move( C ) , true , 1 ); } );
+ check( mod != nullptr , "R3 copy: no NBModification" );
+ if( mod ) {
+  b->map_forward_Modification( r3b , mod.get() );
+  check( ( r3b->get_NMaxFacilities() == 1 ) && r3b->get_UnSplittable() ,
+	 "R3 copy: re-loading loses the maximum number of open facilities "
+	 "or the unsplittability" );
+  }
+
+ delete r3b;
+ delete b;
+ }
+
+/*--------------------------------------------------------------------------*/
+/// the knapsack formulation has the row of the maximum number of open
+/// facilities
+
+static void test_knapsack_maxF( void )
+{
+ auto b = make_instance( 1 );
+ SimpleConfiguration< int > ksk( 1 );
+ b->generate_abstract_variables( & ksk );
+ SimpleConfiguration< int > wc( 11 );
+ b->generate_abstract_constraints( & wc );
+
+ auto maxF = b->get_static_constraint< FRowConstraint >( "maxF" );
+ check( maxF , "knapsack maxF: no row" );
+
+ set_point( b , { 1 , 1 } , { 1 , 0 , 0 , 1 } );
+ check( ( ! abs_ok( b ) ) && ( ! phys_ok( b ) ) ,
+	"knapsack maxF: two open facilities pass" );
+ set_point( b , { 0 , 1 } , { 0 , 0 , 1 , 1 } );
+ check( abs_ok( b ) && phys_ok( b ) ,
+	"knapsack maxF: a feasible point fails" );
+
+ b->chg_max_facilities( 2 );
+ if( maxF )
+  check( maxF->get_rhs() == 2 , "knapsack maxF: the row does not follow "
+	 "the change" );
+
+ delete b;
+ }
+
+/*--------------------------------------------------------------------------*/
+/// in the knapsack formulation, a change made on a sub-Block with the
+/// default parameters reaches the data of the Block with no Solver
+/// listening, also after one has been registered and un-registered
+
+static void test_knapsack_unheard( void )
+{
+ auto b = make_instance();
+ SimpleConfiguration< int > ksk( 1 );
+ b->generate_abstract_variables( & ksk );
+ b->generate_abstract_constraints();
+ b->generate_objective();
+
+ for( bool after : { false , true } ) {
+  const std::string what = after ? "after a Solver" : "no Solver";
+  if( after ) {
+   auto fs = new FakeSolver();
+   b->register_Solver( fs );
+   b->unregister_Solver( fs , true );
+   }
+  auto bk0 = dynamic_cast< BinaryKnapsackBlock * >(
+					      b->get_nested_Block( 0 ) );
+  const double tc = after ? 7 : 5;
+  const double cp = after ? 9 : 8;
+  bk0->chg_profit( tc , 1 );
+  check( b->get_Transportation_Cost( 0 , 1 ) == tc , "knapsack, " + what +
+	 ": a profit of a sub-Block does not reach the transportation "
+	 "cost" );
+  bk0->chg_weight( - cp , 2 );
+  check( b->get_Capacity( 0 ) == cp , "knapsack, " + what +
+	 ": the weight of the facility does not reach the capacity" );
+  }
+
+ delete b;
+ }
+
+/*--------------------------------------------------------------------------*/
 
 int main( void )
 {
@@ -542,7 +682,10 @@ int main( void )
   { "changes" , test_changes } ,
   { "strong_and_maxF" , test_strong_and_maxF } ,
   { "listening_sub_Block" , test_listening_sub_Block } ,
-  { "map_forward_solution" , test_map_forward_solution } };
+  { "map_forward_solution" , test_map_forward_solution } ,
+  { "r3_copy" , test_r3_copy } ,
+  { "knapsack_maxF" , test_knapsack_maxF } ,
+  { "knapsack_unheard" , test_knapsack_unheard } };
 
  for( auto & [ name , test ] : tests )
   try {

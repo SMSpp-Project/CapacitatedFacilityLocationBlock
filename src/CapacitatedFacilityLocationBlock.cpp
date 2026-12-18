@@ -785,7 +785,7 @@ void CapacitatedFacilityLocationBlock::generate_abstract_constraints(
      coeffs[ i ] = std::make_pair( & v_y[ i ] , double( 1 ) );
 
     maxF.set_lhs( -Inf< double >() );
-    maxF.set_rhs( f_max_facilities );
+    maxF.set_rhs( std::min( f_max_facilities , f_n_facilities ) );
     maxF.set_function( new LinearFunction( std::move( coeffs ) , 0 ) );
 
     add_static_constraint( maxF , "maxF" ); 
@@ -820,6 +820,20 @@ void CapacitatedFacilityLocationBlock::generate_abstract_constraints(
     ki->generate_abstract_constraints();
 
    AR |= HasCapCns;
+   }
+
+  if( ( wc & 8 ) && ( ! ( AR & HasMaxCns ) ) ) {
+   // the maximum number of facilities, on the facility item (the last
+   // one) of each BinaryKnapsackBlock
+   v_coeff_pair coeffs( f_n_facilities );
+   for( Index i = 0 ; i < f_n_facilities ; ++i )
+    coeffs[ i ] = std::make_pair( BKB( v_Block[ i ] )->get_Var(
+						 f_n_customers ) , double( 1 ) );
+   maxF.set_lhs( -Inf< double >() );
+   maxF.set_rhs( std::min( f_max_facilities , f_n_facilities ) );
+   maxF.set_function( new LinearFunction( std::move( coeffs ) , 0 ) );
+   add_static_constraint( maxF , "maxF" );
+   AR |= HasMaxCns;
    }
 
   goto Strong_Linking;
@@ -870,7 +884,7 @@ void CapacitatedFacilityLocationBlock::generate_abstract_constraints(
    for( Index i = 0 ; i < f_n_facilities ; ++i )
     coeffs[ i ] = std::make_pair( & v_y[ i ] , double( 1 ) );
    maxF.set_lhs( -Inf< double >() );
-   maxF.set_rhs( f_max_facilities );
+   maxF.set_rhs( std::min( f_max_facilities , f_n_facilities ) );
    maxF.set_function( new LinearFunction( std::move( coeffs ) , 0 ) );
    add_static_constraint( maxF , "maxF" );
    AR |= HasMaxCns;
@@ -1393,9 +1407,10 @@ Block * CapacitatedFacilityLocationBlock::get_R3_Block( Configuration * r3bc ,
   else
    CFLB = new CapacitatedFacilityLocationBlock( father );
 
-  // load the data of the problem
+  // load the data of the problem, maximum number of open facilities
+  // included
   CFLB->load( f_n_facilities , f_n_customers , v_capacity , v_f_cost ,
-	      v_demand , v_t_cost , f_unsplittable );
+	      v_demand , v_t_cost , f_unsplittable , f_max_facilities );
 
   // now copy over the fixed-to-0 status, if any
   if( auto nf = std::count_if( v_fxd.begin() , v_fxd.end() ,
@@ -3093,10 +3108,14 @@ void CapacitatedFacilityLocationBlock::chg_customer_demand( Demand NDem ,
 void CapacitatedFacilityLocationBlock::chg_max_facilities( Index NMaxFac ,
 			     ModParam issueMod , ModParam issueAMod )
 {
+ static const std::string _prfx =
+   "CapacitatedFacilityLocationBlock::chg_max_facilities: ";
  if( NMaxFac != iInf && NMaxFac < 1 )
-  throw( std::invalid_argument( "number of maximum facilities too small" ) );
+  throw( std::invalid_argument( _prfx +
+				"number of maximum facilities too small" ) );
  if( NMaxFac != iInf && NMaxFac > f_n_facilities )
-  throw( std::invalid_argument( "number of maximum facilities too high" ) );
+  throw( std::invalid_argument( _prfx +
+				"number of maximum facilities too high" ) );
 
  if( f_max_facilities == NMaxFac )
   return;
@@ -3113,8 +3132,9 @@ void CapacitatedFacilityLocationBlock::chg_max_facilities( Index NMaxFac ,
  if( not_dry_run( issueAMod ) && ( AR & HasMaxCns ) ) {
   // update the max facilities constraint RHS
   auto maxF_cnstr = get_static_constraint< FRowConstraint >( "maxF" );
-  if( maxF_cnstr )
-   maxF_cnstr->set_rhs( NMaxFac , issueAMod );
+  if( maxF_cnstr )  // the physical side is changed already
+   maxF_cnstr->set_rhs( std::min( NMaxFac , f_n_facilities ) ,
+			un_ModBlock( issueAMod ) );
   }
 
  // issue "physical Modification"
@@ -3823,13 +3843,13 @@ void CapacitatedFacilityLocationBlock::guts_of_set_structure( bool knap )
 
  // one knapsack problem for each facility: first construct the vector and
  // sort it, so that the pointers are increasing with the facility index i,
- // which speeds up some operations; a new sub-Block is told if someone is
- // listening to this, or its Modification would be lost
+ // which speeds up some operations; a new sub-Block is always told that
+ // someone is listening, since this mirrors its physical Modification
+ // [see add_Modification()], which would be lost otherwise
  v_Block.resize( f_n_facilities );
  for( auto & bi : v_Block ) {
   bi = new BinaryKnapsackBlock( this );
-  if( anyone_there() )
-   bi->anyone_there( true );
+  bi->anyone_there( true );
   if( ro )
    bi->read_lock();
   else
@@ -5589,7 +5609,7 @@ bool CapacitatedFacilityLocationBlock::guts_of_guts_of_map_f_Mod_copy(
     R3B->chg_UnSplittable( false , issuePMod , issueAMod );
     break;
    case( CapacitatedFacilityLocationBlockMod::eChgMxF ):  // - - - - - - - -
-    // R3Block doesn't support max facilities constraint, so ignore it
+    R3B->chg_max_facilities( f_max_facilities , issuePMod , issueAMod );
     break;
    default:
     throw( std::invalid_argument(
@@ -5606,7 +5626,7 @@ bool CapacitatedFacilityLocationBlock::guts_of_guts_of_map_f_Mod_copy(
 
  if( auto tmod = dynamic_cast< const NBModification * >( mod ) ) {
   R3B->load( f_n_facilities , f_n_customers , v_capacity , v_f_cost ,
-	     v_demand , v_t_cost );
+	     v_demand , v_t_cost , f_unsplittable , f_max_facilities );
   return( true );
   }
 

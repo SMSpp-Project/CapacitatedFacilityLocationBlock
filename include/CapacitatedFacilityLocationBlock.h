@@ -671,8 +671,9 @@ public:
   * being 1 that the capacity constraints are, the third bit (4) being 1
   * that the group of the "strong linking" constraints is (see below), and
   * the fourth bit (8) being 1 that the constraint on the maximum number of
-  * facilities is. That last one is only supported by the "natural
-  * formulation" and the "Benders friendly" one.
+  * facilities is. That last one is supported by the "natural formulation",
+  * the "knapsack formulation" and the "Benders friendly" one, not by the
+  * "flow formulation".
   * Note that "constraints X constructed" has different meanings according
   * to which formulation is used, as decided by generate_abstract_variables():
   *
@@ -689,7 +690,10 @@ public:
   *     if it is open (2)
   * 
   *   = "maxF", a FRowConstraint imposing the maximum number of facilities
-  *     that can be opened.
+  *     that can be opened; its right-hand side is the number of facilities
+  *     when there is no maximum [see get_NMaxFacilities()], rather than
+  *     iInf, which a Solver dualizing the row would read as a huge
+  *     coefficient.
   *
   *   and no dynamic constraints. "sat" is constructed unless ( wc & 1 ) ==
   *   false, "cap" is constructed unless ( wc & 2 ) == false and "maxF"
@@ -701,7 +705,10 @@ public:
   *   satisfaction of customers' demands (1), which is constructed unless
   *   ( wc & 1 ) == false; the capacity constraints are inside the
   *   BinaryKnapsackBlock sub-Block, and the corresponding constraints are
-  *   constructed unless ( wc & 2 ) == false.
+  *   constructed unless ( wc & 2 ) == false. The "maxF" FRowConstraint, on
+  *   the facility item (the last one) of each BinaryKnapsackBlock, is
+  *   constructed in the CapacitatedFacilityLocationBlock unless ( wc & 8 )
+  *   == false.
   *
   * - If the "flow formulation" (FF) is used, then there is only one
   *   explicit groups of "linear constraints", the "cap" one with a
@@ -1644,6 +1651,42 @@ public:
 
  void add_Modification( sp_Mod mod , ChnlName chnl = 0 ) override;
 
+/*--------------------------------------------------------------------------*/
+ /// un-registering the Solver, keeping the knapsack sub-Block talking
+ /** In the "knapsack formulation" the CapacitatedFacilityLocationBlock
+  * mirrors the physical Modification of its BinaryKnapsackBlock sub-Block
+  * [see add_Modification()], and therefore it always listens to them: each
+  * sub-Block is told that someone is listening [see Block::anyone_there()]
+  * when it is constructed, and again after the last Solver of the
+  * CapacitatedFacilityLocationBlock is un-registered, which would tell it
+  * otherwise, and the CapacitatedFacilityLocationBlock reads the physical
+  * Modification [see concerned_by()]. Hence, a change made on a sub-Block
+  * with the default eNoBlck, e.g., by BinaryKnapsackBlock::chg_profit(),
+  * reaches the physical representation of the
+  * CapacitatedFacilityLocationBlock even if no Solver is attached
+  * anywhere. Note that the same does not hold if the
+  * listening stops above the CapacitatedFacilityLocationBlock, i.e., if it
+  * is a sub-Block itself and its father is told that nobody listens to it
+  * any longer, which Block::anyone_there( bool ) makes known to the
+  * sub-Block without passing from here. */
+
+ [[nodiscard]] Modification::ModConcern concerned_by( void ) const override {
+  return( ( AR & 3 ) == 1 ? Modification::eModPhys : 0 );  // KskForm
+  }
+
+ void unregister_Solvers( bool deleteold = true ) override {
+  Block::unregister_Solvers( deleteold );
+  listen_to_knapsacks();
+  }
+
+ using Block::unregister_Solver;
+
+ void unregister_Solver( Solver * oldSolver , bool deleteold = false )
+  override {
+  Block::unregister_Solver( oldSolver , deleteold );
+  listen_to_knapsacks();
+  }
+
 /** @} ---------------------------------------------------------------------*/
 /*-------- PRINTING & SAVING THE CapacitatedFacilityLocationBlock ----------*/
 /*--------------------------------------------------------------------------*/
@@ -2015,6 +2058,13 @@ public:
 /*-------------------------- PROTECTED METHODS -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
+ /// as unregister_Solver( Solver * , bool ) [see there]
+ void unregister_Solver( Lst_Solver_it it , bool deleteold = false )
+  override {
+  Block::unregister_Solver( it , deleteold );
+  listen_to_knapsacks();
+  }
+
 /*--------------------------------------------------------------------------*/
 /*--------------------------- PROTECTED FIELDS  ----------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -2266,6 +2316,12 @@ public:
 /*--------------------------------------------------------------------------*/
  
  void guts_of_set_structure( bool knap );
+
+ void listen_to_knapsacks( void ) {
+  if( ( AR & 3 ) == 1 )  // KskForm
+   for( auto bi : v_Block )
+    bi->anyone_there( true );
+  }
 
  void load_knapsacks( void );
 

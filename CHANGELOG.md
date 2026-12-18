@@ -34,6 +34,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that `SMSpp_BASH` finds, with the testers named by `$<TARGET_FILE>`, on
   every system
 
+### Fixed
+
+- the "copy" R3 Block of `get_R3_Block()` has the maximum number of open
+  facilities of the original, which it lost, so that a bound or a solution
+  of it was not one of the original; the change of it is mapped forward,
+  and so is the re-loading of the Block with the maximum number and the
+  unsplittability, which were dropped as well
+
+- the "knapsack formulation" constructs the row of the maximum number of
+  open facilities (bit 3 of the static constraints Configuration), on the
+  facility item of each `BinaryKnapsackBlock`, as the natural and the
+  "Benders friendly" ones do; with no maximum, the right-hand side of the
+  row is the number of facilities instead of `iInf`, which spoiled the
+  accuracy of a Lagrangian dual that relaxes the row
+
+- in the "knapsack formulation" each `BinaryKnapsackBlock` sub-Block is
+  always told that someone listens, also after the last `Solver` is
+  un-registered, and `concerned_by()` says that the
+  `CapacitatedFacilityLocationBlock` reads the physical Modification, so
+  that a change made on it with the default `eNoBlck`
+  (e.g., by `chg_profit()`) reaches the data of the
+  `CapacitatedFacilityLocationBlock` even with no `Solver` attached, where
+  it was left behind
+
+- `chg_max_facilities()` throws with the name of the method, and changes
+  the row of the maximum number of open facilities with `eNoBlck` in place
+  of `eModBlck`, which the "knapsack formulation" refused as an abstract
+  change of the root
+
 ## [0.6.0] - 2026-11-16
 
 ### Changed
