@@ -62,6 +62,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the row of the maximum number of open facilities with `eNoBlck` in place
   of `eModBlck`, which the "knapsack formulation" refused as an abstract
   change of the root
+- `map_forward_Modification()` to the "flow relaxation" R3 Block returns
+  true for the change of the splittability and of the maximum number of
+  facilities, which leave that R3 Block as it is, rather than false, which
+  said that they were not mapped
 
 ## [0.6.0] - 2026-11-16
 

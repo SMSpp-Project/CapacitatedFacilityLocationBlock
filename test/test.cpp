@@ -493,7 +493,8 @@ static void test_listening_sub_Block( void )
 /// a solution mapped forward to the "flow relaxation" R3 Block is written
 /// in the arcs it belongs to: y_i times the capacity in the arc to facility
 /// i, x_ij times the demand in the arc from facility i to customer j
-/// [see get_R3_Block()]
+/// [see get_R3_Block()]; the Modification that leave it as it is are
+/// said to be mapped
 
 static void test_map_forward_solution( void )
 {
@@ -507,6 +508,17 @@ static void test_map_forward_solution( void )
   return;
   }
  r3b->generate_abstract_variables();  // the flows are in the Variable
+
+ // a change of the type of the problem, or of the maximum number of
+ // facilities, leaves the R3 Block right as it is, hence it is mapped
+ for( int type : { CapacitatedFacilityLocationBlockMod::eChgUnSplt ,
+		   CapacitatedFacilityLocationBlockMod::eChgSplt ,
+		   CapacitatedFacilityLocationBlockMod::eChgMxF } ) {
+  CapacitatedFacilityLocationBlockMod mod( b , type );
+  check( b->map_forward_Modification( r3b , & mod , & r3c ) ,
+	 "map forward: the Modification of type " + std::to_string( type ) +
+	 " is said not to be mapped" );
+  }
 
  // y = ( 1 , 0.5 ), x = ( 1 , 0 ; 0.25 , 1 )
  const std::vector< double > y = { 1 , 0.5 };

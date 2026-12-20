@@ -5802,7 +5802,8 @@ bool CapacitatedFacilityLocationBlock::guts_of_guts_of_map_f_Mod_MCF(
  // the Modification corresponding to changing the type of the problem are
  // ignored here since the MCF R3Block represents a continuous relaxation of
  // the original CFL, and therefore it is identical in the splittable and
- // unsplittable case
+ // unsplittable case, and so is that of the maximum number of facilities,
+ // which the MCF R3Block has no constraint for
 
  if( auto tmod = dynamic_cast<
                     const CapacitatedFacilityLocationBlockMod * >( mod ) ) {
@@ -5811,11 +5812,13 @@ bool CapacitatedFacilityLocationBlock::guts_of_guts_of_map_f_Mod_MCF(
    case( CapacitatedFacilityLocationBlockMod::eChgUnSplt ):  //- - - - - - -
    case( CapacitatedFacilityLocationBlockMod::eChgSplt ):  //- - - - - - - -
    case( CapacitatedFacilityLocationBlockMod::eChgMxF ):  // - - - - - - - -
-    break;    // nothing to do for these types
+    break;    // the R3Block stays right as it is, hence they are mapped
    default:
     throw( std::invalid_argument(
 		  "invalid type in CapacitatedFacilityLocationBlockMod" ) );
    }
+
+  return( true );
   }
 
  return( false );  // any other Modification is not mapped

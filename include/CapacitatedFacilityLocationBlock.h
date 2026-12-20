@@ -1251,6 +1251,10 @@ public:
   *
   * - CapacitatedFacilityLocationBlockSbstMod
   *
+  * - CapacitatedFacilityLocationBlockMod (the change of the splittability
+  *   and of the maximum number of facilities), which leaves the "flow
+  *   relaxation" R3Block as it is and is mapped by doing nothing
+  *
   * - NBModification
   *
   * Any other Modification is ignored (and false is returned).
