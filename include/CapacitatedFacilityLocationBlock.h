@@ -291,6 +291,8 @@ public:
 /** @name Other initializations
  *  @{ */
 
+ using Block::load;  // restore the hidden overloaded methods
+
  /// loads the CFL instance from memory, moving the input data
  /** Loads the CFL instance from memory. The parameters are what you expect:
   *

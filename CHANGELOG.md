@@ -36,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `CapacitatedFacilityLocationBlock` keeps in view
+  `Block::load( const std::string & , char )`, which its `load()` from
+  memory hid
+
 - the "copy" R3 Block of `get_R3_Block()` has the maximum number of open
   facilities of the original, which it lost, so that a bound or a solution
   of it was not one of the original; the change of it is mapped forward,
