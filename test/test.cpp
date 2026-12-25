@@ -344,17 +344,18 @@ static void test_changes( void )
  // of type t, saying that it changes c
  const auto one = [ & ]( const std::function< void( void ) > & call , int t ,
 			 M::ModConcern c , const std::string & what ) {
-  fs->lock_Modification_list();
-  fs->get_Modification_list().clear();
-  fs->unlock_Modification_list();
+  {
+   auto lck = fs->scoped_lock_Modification_list();
+   fs->get_Modification_list().clear();
+   }
   call();
   std::vector< std::shared_ptr< CM > > got;
-  fs->lock_Modification_list();
+  auto lck = fs->scoped_lock_Modification_list();
   for( auto & mod : fs->get_Modification_list() )
    if( auto cm = std::dynamic_pointer_cast< CM >( mod ) )
     got.push_back( cm );
   fs->get_Modification_list().clear();
-  fs->unlock_Modification_list();
+  lck.unlock();
   check( got.size() == 1 , "changes, " + what + ": " +
 	 std::to_string( got.size() ) + " Modification instead of 1" );
   if( got.size() != 1 )
@@ -469,17 +470,18 @@ static void test_listening_sub_Block( void )
 	 "know that the Solver listens" );
 
   // a change of a fixed cost is a change of a profit of a sub-Block
-  fs->lock_Modification_list();
-  fs->get_Modification_list().clear();
-  fs->unlock_Modification_list();
+  {
+   auto lck = fs->scoped_lock_Modification_list();
+   fs->get_Modification_list().clear();
+   }
   b->chg_facility_cost( 5 , 0 );
   bool from_sub = false;
-  fs->lock_Modification_list();
+  auto lck = fs->scoped_lock_Modification_list();
   for( auto & mod : fs->get_Modification_list() )
    if( mod->get_Block() == b->get_nested_Block( 0 ) )
     from_sub = true;
   fs->get_Modification_list().clear();
-  fs->unlock_Modification_list();
+  lck.unlock();
   check( from_sub , "listening, " + what + ": the Modification of the "
 	 "knapsack sub-Block do not reach the Solver" );
 
@@ -558,7 +560,7 @@ static std::shared_ptr< Modification > last_mod( CFLB * b ,
  b->register_Solver( fs );
  call();
  std::shared_ptr< Modification > got;
- fs->lock_Modification_list();
+ auto lck = fs->scoped_lock_Modification_list();
  for( auto & mod : fs->get_Modification_list() )
   if( ( mod->get_Block() == b ) &&
       ( std::dynamic_pointer_cast< CapacitatedFacilityLocationBlockMod >(
@@ -566,7 +568,7 @@ static std::shared_ptr< Modification > last_mod( CFLB * b ,
 	std::dynamic_pointer_cast< NBModification >( mod ) ) )
    got = mod;
  fs->get_Modification_list().clear();
- fs->unlock_Modification_list();
+ lck.unlock();
  b->unregister_Solver( fs , true );
  return( got );
  }
