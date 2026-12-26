@@ -1965,6 +1965,14 @@ void CapacitatedFacilityLocationBlock::add_Modification( sp_Mod mod ,
  if( f_mod_skip )           // this is a "physical-abstract" Modification
   goto do_the_usual_stuff;  // just do the usual stuff
 
+ // a change of the weights [see Block::set_objective_weight()] changes
+ // nothing of the data, in any formulation: the Solver attached to the
+ // ancestors apply it
+ if( memo_cast< BlockWeightMod * >( mod.get() ) ) {
+  mod->concerns_Block( false );
+  goto do_the_usual_stuff;
+  }
+
  // otherwise process it for abstract representation -> physical
  // representation synchronization: this must be done on a case-by-case basis
  switch( AR & FormMsk ) {

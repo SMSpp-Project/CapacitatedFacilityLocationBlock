@@ -1649,8 +1649,10 @@ public:
   *   zero*, because that corresponds to closing the arc, exception being
   *   thrown otherwise.
   *
-  * Any other Modification reaching the CapacitatedFacilityLocationBlock
-  * will lead to exception being thrown.
+  * A BlockWeightMod [see Block::set_objective_weight()] changes no data in
+  * any formulation, and it is only passed on to the Solver. Any other
+  * Modification reaching the CapacitatedFacilityLocationBlock will lead to
+  * exception being thrown.
   *
   * Note: any "physical" Modification resulting from processing an "abstract"
   *       one will be sent to the same channel (chnl). */

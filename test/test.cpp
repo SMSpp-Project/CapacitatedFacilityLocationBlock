@@ -685,6 +685,40 @@ static void test_knapsack_unheard( void )
  }
 
 /*--------------------------------------------------------------------------*/
+/// a change of the weights [see Block::set_objective_weight()] changes no
+/// data of the Block, whatever the formulation, and is not refused as an
+/// abstract Modification it does not know
+
+static void test_weights( void )
+{
+ // 0 natural, 1 knapsack, 2 Benders friendly
+ for( int wf : { 0 , 1 , 2 } ) {
+  const auto name = "weights (formulation " + std::to_string( wf ) + ")";
+  std::unique_ptr< CFLB > b( make_instance( wf == 2 ? 1 : CFLB::iInf ) );
+  SimpleConfiguration< int > form( wf );
+  b->generate_abstract_variables( & form );
+  SimpleConfiguration< int > wc( wf == 2 ? 8 : 0 );
+  b->generate_abstract_constraints( & wc );
+
+  const auto cost = b->get_Fixed_Cost( 0 );
+  try {
+   b->set_objective_weight( 0.5 );
+   b->set_constraints_weight( 2 );
+   b->set_weight( 3 );
+   }
+  catch( std::exception & e ) {
+   check( false , name + ": " + e.what() );
+   continue;
+   }
+
+  check( ( b->get_objective_weight() == 3 ) &&
+	 ( b->get_constraints_weight() == 3 ) &&
+	 ( b->get_Fixed_Cost( 0 ) == cost ) ,
+	 name + ": the weights or the data are wrong" );
+  }
+ }
+
+/*--------------------------------------------------------------------------*/
 
 int main( void )
 {
@@ -699,7 +733,8 @@ int main( void )
   { "map_forward_solution" , test_map_forward_solution } ,
   { "r3_copy" , test_r3_copy } ,
   { "knapsack_maxF" , test_knapsack_maxF } ,
-  { "knapsack_unheard" , test_knapsack_unheard } };
+  { "knapsack_unheard" , test_knapsack_unheard } ,
+  { "weights" , test_weights } };
 
  for( auto & [ name , test ] : tests )
   try {

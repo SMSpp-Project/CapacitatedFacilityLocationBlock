@@ -36,6 +36,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- a change of the weights of the `Block` [see
+  `Block::set_objective_weight()`] is passed on, in every formulation, as
+  one that changes no data: its `BlockWeightMod` reached `add_Modification()`
+  as an abstract `Modification`, which threw as not supported (e.g., when
+  `TwoStageStochasticBlock::deserialize()` gave each scenario its
+  probability); the unit test changes the weights in the natural, knapsack
+  and Benders friendly formulations
+
 - `CapacitatedFacilityLocationBlock` keeps in view
   `Block::load( const std::string & , char )`, which its `load()` from
   memory hid
